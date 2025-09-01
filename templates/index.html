@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bibliography Sorter</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: #ffffffcc;
+            backdrop-filter: saturate(180%) blur(10px);
+            box-shadow: 0 1px 6px rgba(0,0,0,0.06);
+        }
+        .header-inner {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .brand {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        .actions-top {
+            display: none; /* becomes flex when output exists */
+            gap: 10px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .section {
+            margin-bottom: 20px;
+            background-color: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+            padding: 18px;
+        }
+        h2 {
+            color: #3498db;
+            margin: 0 0 12px 0;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+            font-size: 18px;
+        }
+        textarea {
+            width: 100%;
+            height: 220px;
+            padding: 14px;
+            border: 1px solid #e2e2e2;
+            border-radius: 8px;
+            resize: vertical;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            background: #fafafa;
+        }
+        .btn {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            text-align: center;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            margin: 6px 0;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: background-color 0.2s ease;
+        }
+        .btn:hover { background-color: #2980b9; }
+        .btn.secondary { background: #2ecc71; }
+        .btn.secondary:hover { background: #27ae60; }
+        .btn.ghost { background: #ecf5fb; color: #2c3e50; }
+        .btn.ghost:hover { background: #e3f0f8; }
+        .output-area {
+            background-color: #f9f9f9;
+            border: 1px solid #e2e2e2;
+            border-radius: 8px;
+            padding: 0;
+            min-height: 200px;
+            overflow-x: auto;
+        }
+        .output-inner { padding: 16px; }
+        .summary {
+            font-size: 14px;
+            color: #2c3e50;
+            margin: 8px 0 0 0;
+            padding: 10px;
+            background-color: #eaf2f8;
+            border-radius: 6px;
+        }
+        .hint {
+            font-size: 12px;
+            color: #666;
+            margin-top: 6px;
+        }
+        .message {
+            font-size: 13px;
+            color: #8e44ad;
+            margin: 10px 0 0 0;
+        }
+        footer {
+            text-align: center;
+            margin: 30px 0 40px 0;
+            color: #777;
+            font-size: 13px;
+        }
+        .row { display: flex; gap: 16px; flex-wrap: wrap; }
+        .col { flex: 1 1 380px; }
+        .file-input { margin-top: 8px; }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="header-inner">
+            <div class="brand">Bibliography Sorter</div>
+            <div id="actionsTop" class="actions-top">
+                <button class="btn ghost" type="button" onclick="copyOutput()">Copy HTML</button>
+                <button class="btn secondary" type="button" onclick="downloadOutput()">Download HTML</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="section">
+            <h2>Input</h2>
+            <form method="POST" action="/" enctype="multipart/form-data">
+                <div class="row">
+                    <div class="col">
+                        <label><strong>Paste Content (HTML or Plain Text)</strong></label>
+                        <textarea name="bibliography" placeholder="Paste your bibliography here.
+- HTML with csl-entry/Z3988 spans is preferred.
+- Plain text also works: dates like (2024-03-12), March 2024, 2024-03, or (2024).
+- You can also paste a local file path (e.g., /path/to/file.html)."></textarea>
+                        <div class="hint">Examples detected: (2025-06-23), Apr 2021, 2019-08, (2017)</div>
+                    </div>
+                    <div class="col">
+                        <label><strong>Or Upload a File (.html or .txt)</strong></label>
+                        <input class="file-input" type="file" name="file" accept=".html,.htm,.txt" />
+                        <div class="hint">If uploading, pasted text is ignored.</div>
+                    </div>
+                </div>
+                <button class="btn" type="submit">Process</button>
+            </form>
+            {% if message %}
+            <div class="message">{{ message }}</div>
+            {% endif %}
+        </div>
+
+        {% if output_html %}
+        <script>
+            // Reveal top action bar when output is present
+            window.addEventListener('DOMContentLoaded', function(){
+                var bar = document.getElementById('actionsTop');
+                if (bar) { bar.style.display = 'flex'; }
+            });
+        </script>
+        <div class="section">
+            <h2>Sorted Output (HTML)</h2>
+            {% if entry_count %}
+            <div class="summary">
+                Parsed <strong>{{ entry_count }}</strong> entries spanning <strong>{{ year_range }}</strong>.
+            </div>
+            {% endif %}
+            <div class="output-area" id="outputArea">
+                <div class="output-inner" id="outputInner">
+                    {{ output_html | safe }}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <footer>
+            <p>Bibliography Sorter &copy; 2023</p>
+        </footer>
+    </div>
+
+    <script>
+        function getOutputHTML() {
+            const inner = document.getElementById('outputInner');
+            if (!inner) return '';
+            return inner.innerHTML.trim();
+        }
+        async function copyOutput() {
+            const html = getOutputHTML();
+            if (!html) { alert('No output to copy.'); return; }
+            // Prefer Clipboard API
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                try { await navigator.clipboard.writeText(html); alert('HTML copied to clipboard.'); return; }
+                catch(e){}
+            }
+            // Fallback to selection method
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            const range = document.createRange();
+            range.selectNode(document.getElementById('outputInner'));
+            sel.addRange(range);
+            document.execCommand('copy');
+            sel.removeAllRanges();
+            alert('HTML copied to clipboard.');
+        }
+        function downloadOutput() {
+            const html = getOutputHTML();
+            if (!html) { alert('No output to download.'); return; }
+            const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'bibliography-sorted.html';
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 0);
+        }
+    </script>
+</body>
+</html>
